@@ -1,0 +1,49 @@
+{
+    "name": "sendrail/nette",
+    "description": "Nette DI extension for Sendrail, the Czech SMS API: the client and the webhook verifier as services",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["sendrail", "sms", "otp", "nette", "nette-di", "extension", "czech"],
+    "homepage": "https://sendrail.cz",
+    "authors": [
+        {"name": "Sendrail", "email": "info@sendrail.cz", "homepage": "https://sendrail.cz"}
+    ],
+    "support": {
+        "docs": "https://sendrail.cz/docs",
+        "email": "info@sendrail.cz",
+        "issues": "https://github.com/sendrailcz/sendrail-nette/issues",
+        "source": "https://github.com/sendrailcz/sendrail-nette"
+    },
+    "require": {
+        "php": ">=8.1",
+        "nette/di": "^3.1",
+        "nette/schema": "^1.2",
+        "sendrail/sendrail-php": "^1.0"
+    },
+    "require-dev": {
+        "guzzlehttp/guzzle": "^7.9",
+        "nyholm/psr7": "^1.8",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^10.5 || ^11.5 || ^12.5"
+    },
+    "autoload": {
+        "psr-4": {"Sendrail\\Nette\\": "src/"}
+    },
+    "autoload-dev": {
+        "psr-4": {"Sendrail\\Nette\\Tests\\": "tests/"}
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --no-progress",
+        "check": ["@composer validate --strict", "@analyse", "@test"]
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
+    },
+    "extra": {
+        "branch-alias": {"dev-main": "1.0-dev"}
+    }
+}
