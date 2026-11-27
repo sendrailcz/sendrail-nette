@@ -18,7 +18,7 @@
         "php": ">=8.1",
         "nette/di": "^3.1",
         "nette/schema": "^1.2",
-        "sendrail/sendrail-php": "^1.0"
+        "sendrail/sendrail-php": "^0.1"
     },
     "require-dev": {
         "guzzlehttp/guzzle": "^7.9",
@@ -44,6 +44,6 @@
         }
     },
     "extra": {
-        "branch-alias": {"dev-main": "1.0-dev"}
+        "branch-alias": {"dev-main": "0.1-dev"}
     }
 }

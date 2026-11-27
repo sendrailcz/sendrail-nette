@@ -53,6 +53,11 @@ final class SendrailExtensionTest extends TestCase
         return $file;
     }
 
+    private static function event(int $timestamp): string
+    {
+        return '{"id":"evt_77","timestamp":' . $timestamp . ',"event":"call.missed","data":{"id":77}}';
+    }
+
     private static function property(object $object, string $name): mixed
     {
         return (new \ReflectionProperty($object, $name))->getValue($object);
@@ -96,9 +101,16 @@ final class SendrailExtensionTest extends TestCase
 
         $verifier = $container->getByType(Verifier::class);
         self::assertSame($verifier, $container->getService('sendrail.webhookVerifier'));
-        $body = '{"event":"call.missed","data":{"id":77}}';
+        $body = self::event(time());
         self::assertTrue($verifier->isValid($body, Signature::compute($body, 'whsec_1')));
         self::assertFalse($verifier->isValid($body, Signature::compute($body, 'other')));
+        self::assertSame(300, self::property($verifier, 'tolerance'));
+        self::assertFalse(self::property($verifier, 'allowMissingTimestamp'));
+
+        $stale = self::event(time() - 301);
+        self::assertFalse($verifier->isValid($stale, Signature::compute($stale, 'whsec_1')), 'older than the default 300 s');
+        $old = '{"event":"call.missed","data":{"id":77}}';
+        self::assertFalse($verifier->isValid($old, Signature::compute($old, 'whsec_1')), 'no timestamp');
     }
 
     public function testDynamicParametersAndStatements(): void
@@ -111,8 +123,43 @@ final class SendrailExtensionTest extends TestCase
             NEON, ['sendrailKey' => 'sr_test_dynamic']);
 
         self::assertSame('sr_test_dynamic', self::property($container->getByType(Client::class), 'apiKey'));
-        $body = '{}';
+        $body = self::event(time());
         self::assertTrue($container->getByType(Verifier::class)->isValid($body, Signature::compute($body, 'whsec_from_env')));
+    }
+
+    public function testWebhookToleranceCanBeConfigured(): void
+    {
+        $container = $this->container(<<<'NEON'
+            sendrail:
+                apiKey: sr_test_abc123
+                webhookSecret: whsec_1
+                webhookTolerance: 600
+                webhookAllowMissingTimestamp: true
+            NEON);
+        $verifier = $container->getByType(Verifier::class);
+
+        self::assertSame(600, self::property($verifier, 'tolerance'));
+        $body = self::event(time() - 500);
+        self::assertSame('evt_77', $verifier->parse($body, Signature::compute($body, 'whsec_1'))->id);
+        $stale = self::event(time() - 700);
+        self::assertFalse($verifier->isValid($stale, Signature::compute($stale, 'whsec_1')));
+        $old = '{"event":"call.missed","data":{"id":77}}';
+        self::assertTrue($verifier->isValid($old, Signature::compute($old, 'whsec_1')), 'a body without a timestamp is allowed explicitly');
+    }
+
+    public function testWebhookToleranceZeroSwitchesTheAgeCheckOff(): void
+    {
+        $container = $this->container("sendrail:\n\tapiKey: sr_test_abc123\n\twebhookSecret: whsec_1\n\twebhookTolerance: 0\n");
+        $verifier = $container->getByType(Verifier::class);
+
+        $ancient = self::event(1000000000);
+        self::assertTrue($verifier->isValid($ancient, Signature::compute($ancient, 'whsec_1')));
+    }
+
+    public function testNegativeToleranceIsRefused(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->container("sendrail:\n\tapiKey: sr_test_abc123\n\twebhookSecret: whsec_1\n\twebhookTolerance: -5\n");
     }
 
     public function testPsr18ClientFromTheContainerIsAutowired(): void

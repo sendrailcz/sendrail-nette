@@ -21,6 +21,7 @@ use Sendrail\Webhook\Verifier;
  *     sendrail:
  *         apiKey: %sendrailApiKey%
  *         webhookSecret: %sendrailWebhookSecret%   # optional
+ *         webhookTolerance: 300                    # optional: seconds a webhook body may be old, 0 = not checked
  *
  * A PSR-18 client and PSR-17 factories registered in the container are autowired into the client;
  * without them the SDK finds an installed HTTP client itself.
@@ -35,6 +36,8 @@ final class SendrailExtension extends CompilerExtension
             'apiKey' => Expect::string()->dynamic()->required(),
             'baseUrl' => Expect::string(Client::DEFAULT_BASE_URL)->dynamic(),
             'webhookSecret' => Expect::string()->nullable()->dynamic(),
+            'webhookTolerance' => Expect::int(Verifier::DEFAULT_TOLERANCE)->min(0),
+            'webhookAllowMissingTimestamp' => Expect::bool(false),
             'maxRetries' => Expect::int(2)->min(0),
             'httpClient' => Expect::anyOf(Expect::string(), Expect::type(Statement::class))->nullable(),
         ]);
@@ -66,7 +69,11 @@ final class SendrailExtension extends CompilerExtension
 
         if ($config->webhookSecret !== null && $config->webhookSecret !== '') {
             $builder->addDefinition($this->prefix('webhookVerifier'))
-                ->setFactory(Verifier::class, ['secret' => $config->webhookSecret]);
+                ->setFactory(Verifier::class, [
+                    'secret' => $config->webhookSecret,
+                    'tolerance' => $config->webhookTolerance,
+                    'allowMissingTimestamp' => $config->webhookAllowMissingTimestamp,
+                ]);
         }
     }
 }
